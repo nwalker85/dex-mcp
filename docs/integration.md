@@ -1,81 +1,110 @@
-# Integration Guide - Dex MCP with Claude Code
+# Integration Guide - Dex MCP Server
 
-Complete setup guide for integrating Dex personal CRM with Claude Code.
+Complete setup guide for running and integrating the Dex MCP server with your application.
 
 ## Table of Contents
 
 1. [Prerequisites](#prerequisites)
 2. [Installation](#installation)
 3. [Configuration](#configuration)
-4. [Verification](#verification)
-5. [Troubleshooting](#troubleshooting)
+4. [Running the Server](#running-the-server)
+5. [Verification](#verification)
+6. [Troubleshooting](#troubleshooting)
+7. [Integration Examples](#integration-examples)
 
 ## Prerequisites
 
 ### Required
-- **Claude Code** - Anthropic's CLI tool for Claude
-- **Node.js** (v18+) - For running the MCP server
+- **Node.js** (v18+) - JavaScript runtime
+- **npm** or **yarn** - Package manager
 - **Dex Account** - Active Dex personal CRM account
-- **Dex API Key** - Available from your 1Password vault or Dex settings
+- **Dex API Key** - Available from Dex app settings
 
 ### Optional
-- **1Password CLI** - For automatic secret resolution (`op` command)
+- **MCP Client** - Any application that supports MCP protocol
+- **curl** - For testing API connectivity
 - **jq** - For JSON processing in examples
 
 ## Installation
 
-### Step 1: Get the Dex MCP Server
-
-Clone or download the DexMCPServer repository:
+### Step 1: Clone the Repository
 
 ```bash
-# Clone from GitHub
-git clone https://github.com/davidswolf/DexMCPServer.git ~/src/DexMCPServer
-
-# Or download as ZIP
-cd ~/src
-unzip DexMCPServer-main.zip
+git clone https://github.com/nwalker85/dex-mcp.git
+cd dex-mcp
 ```
 
-### Step 2: Build the MCP Server
+### Step 2: Install Dependencies
 
 ```bash
-cd ~/src/DexMCPServer
 npm install
+```
+
+### Step 3: Build the Server
+
+```bash
 npm run build
 ```
 
-Verify build succeeded:
+Verify the build succeeded:
 ```bash
 ls -la dist/index.js
 ```
 
-### Step 3: Verify Your Dex API Key
+### Step 4: Get Your Dex API Key
 
+From the Dex app:
+1. Go to Settings → API Keys
+2. Copy your API key
+3. Store it securely (password manager, environment variable, etc.)
+
+Alternatively, if using 1Password:
 ```bash
-# From 1Password
-op item get "Dex API Key" --vault ravenmask --fields credential --reveal
-
-# Or from Dex settings (getdex.com → Settings → API Keys)
-# Save this somewhere safe - you'll need it next
+op item get "Dex API Key" --vault your-vault --fields credential --reveal
 ```
 
-### Step 4: Configure Claude Code
+## Configuration
 
-Create or update `~/.claude/mcp-servers.json`:
+### Environment Variables
 
-#### Option A: Direct API Key (Simple)
+The Dex MCP server requires these environment variables:
+
+```bash
+export DEX_API_KEY="your-api-key-here"
+export DEX_API_BASE_URL="https://api.getdex.com/api/rest"  # Optional, default shown
+```
+
+### Option A: Direct Execution
+
+```bash
+DEX_API_KEY="your-key" node dist/index.js
+```
+
+### Option B: From Configuration File
+
+Create `.env` file:
+```
+DEX_API_KEY=your-api-key-here
+DEX_API_BASE_URL=https://api.getdex.com/api/rest
+```
+
+Then run:
+```bash
+npm start
+```
+
+### Option C: From Application Configuration
+
+For applications that support MCP configuration (JSON):
 
 ```json
 {
   "mcpServers": {
     "dex": {
       "command": "node",
-      "args": [
-        "/Users/YOUR_USERNAME/src/DexMCPServer/dist/index.js"
-      ],
+      "args": ["/path/to/dex-mcp/dist/index.js"],
       "env": {
-        "DEX_API_KEY": "your-actual-api-key-here",
+        "DEX_API_KEY": "your-api-key",
         "DEX_API_BASE_URL": "https://api.getdex.com/api/rest"
       }
     }
@@ -83,259 +112,315 @@ Create or update `~/.claude/mcp-servers.json`:
 }
 ```
 
-#### Option B: 1Password Integration (Recommended)
+## Running the Server
 
-First, update the template:
-
-```bash
-# Edit ~/.claude/mcp-servers.template.json
-# Add to mcpServers section:
-
-"dex": {
-  "command": "node",
-  "args": [
-    "/Users/YOUR_USERNAME/src/DexMCPServer/dist/index.js"
-  ],
-  "env": {
-    "DEX_API_KEY": "op://ravenmask/Dex API Key/credential",
-    "DEX_API_BASE_URL": "https://api.getdex.com/api/rest"
-  }
-}
-```
-
-Then resolve secrets:
+### Direct Execution (Stdio Mode)
 
 ```bash
-~/.claude/scripts/resolve-mcp-secrets.sh
+DEX_API_KEY="your-key" node dist/index.js
 ```
 
-This generates `~/.claude/mcp-servers.json` with actual secrets from 1Password.
+The server will:
+1. Validate the API key
+2. Wait for JSON-RPC messages on stdin
+3. Send responses to stdout
+4. Log errors to stderr
 
-### Step 5: Copy the Claude Skill
-
-The Dex skill should be at:
-```
-~/.claude/skills/dex/SKILL.md
-```
-
-If not present, copy from this repo:
-```bash
-mkdir -p ~/.claude/skills/dex
-cp claude-code-skills.md ~/.claude/skills/dex/SKILL.md
-```
-
-## Configuration
-
-### Environment Variables
-
-The Dex MCP server uses these environment variables:
-
-| Variable | Required | Example | Purpose |
-|----------|----------|---------|---------|
-| `DEX_API_KEY` | Yes | `a3ac7f84cb08dee` | Authentication with Dex API |
-| `DEX_API_BASE_URL` | No | `https://api.getdex.com/api/rest` | Dex API endpoint (default shown) |
-| `PORT` | No | `5173` | Port for HTTP wrapper (future) |
-| `NODE_ENV` | No | `production` | Runtime environment |
-
-### 1Password Secret Management
-
-Using 1Password for secret management is recommended:
+### With npm Script
 
 ```bash
-# Verify the Dex API Key exists in 1Password
-op item get "Dex API Key" --vault ravenmask
-
-# If it doesn't exist, create it:
-op item create \
-  --vault ravenmask \
-  --category credential \
-  --title "Dex API Key" \
-  --generate-password
+npm start
 ```
 
-Then use the template + resolve script pattern (Option B above).
+### With Process Manager (PM2)
 
-### Path Customization
-
-Update these paths based on your setup:
-
-```json
-{
-  "args": [
-    "/path/to/DexMCPServer/dist/index.js"  ← Adjust this path
-  ]
-}
-```
-
-Find your path:
 ```bash
-# Where did you clone DexMCPServer?
-find ~ -name "DexMCPServer" -type d 2>/dev/null
+# Install PM2
+npm install -g pm2
 
-# Or use the full path
-ls -la ~/src/DexMCPServer/dist/index.js
+# Create ecosystem config
+cat > ecosystem.config.js << 'EOF'
+module.exports = {
+  apps: [{
+    name: 'dex-mcp',
+    script: 'dist/index.js',
+    env: {
+      DEX_API_KEY: 'your-key',
+      DEX_API_BASE_URL: 'https://api.getdex.com/api/rest'
+    }
+  }]
+};
+EOF
+
+# Start
+pm2 start ecosystem.config.js
+
+# View logs
+pm2 logs dex-mcp
 ```
 
 ## Verification
 
-### Test 1: Check Configuration File
+### Test 1: Server Starts
 
 ```bash
-# Verify mcp-servers.json is valid JSON
-jq . ~/.claude/mcp-servers.json
+# Start the server in the background
+DEX_API_KEY="your-key" node dist/index.js &
+SERVER_PID=$!
 
-# Check Dex config specifically
-jq '.mcpServers.dex' ~/.claude/mcp-servers.json
+# Give it a moment to start
+sleep 2
+
+# Test basic MCP call
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | \
+  DEX_API_KEY="your-key" node dist/index.js
+
+# Kill the background process
+kill $SERVER_PID
 ```
 
-Expected output:
-```json
-{
-  "command": "node",
-  "args": [
-    "/Users/YOUR_USERNAME/src/DexMCPServer/dist/index.js"
-  ],
-  "env": {
-    "DEX_API_KEY": "a3ac7f84cb08dee",
-    "DEX_API_BASE_URL": "https://api.getdex.com/api/rest"
-  }
-}
-```
+Expected output: JSON response with list of available tools.
 
-### Test 2: Verify MCP Server Builds
+### Test 2: API Connectivity
 
 ```bash
-cd ~/src/DexMCPServer
-
-# Check build succeeded
-npm run build
-
-# Verify dist/index.js exists
-ls -la dist/index.js
-
-# Test direct execution (should fail gracefully if no API key)
-node dist/index.js < /dev/null 2>&1 | head -5
-```
-
-### Test 3: Test with Claude Code
-
-Start Claude Code and try using the skill:
-
-```bash
-claude-code
-
-# In the chat:
-user: "Search my Dex contacts for Sarah"
-
-# Expected: Dex skill activates and returns results
-```
-
-### Test 4: Verify API Connectivity (Optional)
-
-```bash
-# Test API key works
-DEX_API_KEY="your-key" \
+# Test your API key works
 curl -H "Authorization: Bearer $DEX_API_KEY" \
-  https://api.getdex.com/api/rest/contacts \
-  | jq '.data | length'
+  https://api.getdex.com/api/rest/contacts
 
-# Should return a number (count of contacts)
+# Should return JSON with contact list
+```
+
+### Test 3: Tool Execution
+
+Start the server in one terminal:
+```bash
+DEX_API_KEY="your-key" node dist/index.js
+```
+
+In another terminal, send an MCP request:
+```bash
+# Search for a contact
+echo '{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "search_contacts_full_text",
+    "arguments": {"query": "Sarah"}
+  }
+}' | nc localhost 5173  # Or pipe to stdin if direct process
 ```
 
 ## Troubleshooting
 
-### Issue: "MCP server not found"
-
-```
-Error: Could not find MCP server 'dex'
-```
+### Issue: "DEX_API_KEY environment variable is required"
 
 **Solution:**
-1. Verify `mcp-servers.json` exists: `ls ~/.claude/mcp-servers.json`
-2. Check it's valid JSON: `jq . ~/.claude/mcp-servers.json`
-3. Verify path to `dist/index.js` is correct and file exists
-4. Restart Claude Code
+```bash
+# Verify environment variable is set
+echo $DEX_API_KEY
 
-### Issue: "API Key not set"
+# If not set, export it
+export DEX_API_KEY="your-actual-key"
 
-```
-Error: DEX_API_KEY environment variable is required
-```
-
-**Solution:**
-1. Verify API key in 1Password: `op item get "Dex API Key"`
-2. Check `mcp-servers.json` has correct key value
-3. If using 1Password reference: run `resolve-mcp-secrets.sh`
-4. Verify the actual key appears in generated JSON (not `op://...`)
-
-### Issue: "Failed to connect to API"
-
-```
-Error: Failed to connect to https://api.getdex.com/api/rest
+# Or pass directly
+DEX_API_KEY="your-key" node dist/index.js
 ```
 
-**Solution:**
-1. Check internet connection: `curl https://api.getdex.com/api/rest`
-2. Verify API key is valid:
-   ```bash
-   curl -H "Authorization: Bearer YOUR_KEY" \
-     https://api.getdex.com/api/rest/contacts
-   ```
-3. Check firewall/proxy not blocking Dex API
-
-### Issue: "Skill not activating"
-
-**Solution:**
-1. Verify skill file exists: `ls ~/.claude/skills/dex/SKILL.md`
-2. Try specific keyword mentions:
-   - "Who should I check in with?"
-   - "Search my contacts for..."
-   - "Add a note to Sarah's contact"
-3. Restart Claude Code
-4. Check that MCP loads: verify Step Test 3 above
-
-### Issue: "dist/index.js not found"
+### Issue: "Failed to connect to Dex API"
 
 ```bash
-# Did you run the build?
-cd ~/src/DexMCPServer
+# Test API connectivity
+curl -v https://api.getdex.com/api/rest/contacts \
+  -H "Authorization: Bearer YOUR_KEY"
+
+# Check for:
+# - 401 Unauthorized: Invalid API key
+# - 403 Forbidden: API key lacks permissions
+# - Network error: Check firewall/proxy
+```
+
+### Issue: "Invalid JSON-RPC message"
+
+Ensure your request follows the JSON-RPC 2.0 standard:
+
+```json
+{
+  "jsonrpc": "2.0",      // Required: Must be exactly "2.0"
+  "id": 1,               // Required: Unique identifier
+  "method": "tools/call", // Required: Method name
+  "params": {            // Required: Parameters object
+    "name": "...",
+    "arguments": {...}
+  }
+}
+```
+
+### Issue: "Tool not found"
+
+Verify the exact tool name:
+```bash
+# List available tools
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | \
+  DEX_API_KEY="your-key" node dist/index.js
+
+# Tool names are case-sensitive:
+# ✓ search_contacts_full_text
+# ✗ SearchContactsFullText
+# ✗ search_contacts
+```
+
+### Issue: Build Error
+
+```bash
+# Clean and rebuild
+rm -rf dist node_modules
+npm install
 npm run build
 
-# Should create dist/ directory:
-ls dist/index.js
+# Check Node version
+node --version  # Should be 18+
+
+# Check TypeScript
+npm list typescript
 ```
 
-### Debug Mode
+## Integration Examples
 
-Enable verbose logging:
+### Node.js Application
 
-```bash
-# Check what's happening when MCP loads
-NODE_DEBUG=* claude-code  # Very verbose
+```javascript
+const { spawn } = require('child_process');
 
-# Or just check environment
-node -e "console.log(process.env.DEX_API_KEY)"
+class DexMCPClient {
+  constructor(apiKey) {
+    this.apiKey = apiKey;
+    this.server = null;
+    this.requestId = 0;
+    this.pendingRequests = new Map();
+  }
+
+  start() {
+    this.server = spawn('node', ['dist/index.js'], {
+      env: {
+        ...process.env,
+        DEX_API_KEY: this.apiKey
+      }
+    });
+
+    this.server.stdout.on('data', (data) => {
+      const response = JSON.parse(data.toString());
+      const handler = this.pendingRequests.get(response.id);
+      if (handler) {
+        handler(response);
+        this.pendingRequests.delete(response.id);
+      }
+    });
+
+    this.server.stderr.on('data', (data) => {
+      console.error('MCP Error:', data.toString());
+    });
+  }
+
+  async call(toolName, args) {
+    return new Promise((resolve, reject) => {
+      const id = ++this.requestId;
+      this.pendingRequests.set(id, (response) => {
+        if (response.error) {
+          reject(new Error(response.error.message));
+        } else {
+          resolve(response.result);
+        }
+      });
+
+      this.server.stdin.write(JSON.stringify({
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: { name: toolName, arguments: args }
+      }));
+    });
+  }
+
+  stop() {
+    if (this.server) {
+      this.server.kill();
+    }
+  }
+}
+
+// Usage
+const client = new DexMCPClient(process.env.DEX_API_KEY);
+client.start();
+
+client.call('search_contacts_full_text', { query: 'Sarah' })
+  .then(results => console.log(results))
+  .catch(err => console.error(err))
+  .finally(() => client.stop());
+```
+
+### Python Application
+
+```python
+import subprocess
+import json
+import threading
+
+class DexMCPClient:
+    def __init__(self, api_key):
+        self.api_key = api_key
+        self.process = None
+        self.request_id = 0
+
+    def start(self):
+        env = os.environ.copy()
+        env['DEX_API_KEY'] = self.api_key
+
+        self.process = subprocess.Popen(
+            ['node', 'dist/index.js'],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env
+        )
+
+    def call(self, tool_name, args):
+        self.request_id += 1
+        request = {
+            'jsonrpc': '2.0',
+            'id': self.request_id,
+            'method': 'tools/call',
+            'params': {'name': tool_name, 'arguments': args}
+        }
+
+        self.process.stdin.write(json.dumps(request) + '\n')
+        self.process.stdin.flush()
+
+        response = self.process.stdout.readline()
+        return json.loads(response)
+
+    def stop(self):
+        if self.process:
+            self.process.terminate()
+            self.process.wait()
+
+# Usage
+client = DexMCPClient(os.environ['DEX_API_KEY'])
+client.start()
+
+result = client.call('search_contacts_full_text', {'query': 'Sarah'})
+print(result)
+
+client.stop()
 ```
 
 ## Next Steps
 
-- [Claude Code Skills Guide](../claude-code-skills.md) - Full skill documentation
-- [Main README](../README.md) - Overview and features
-- [API Reference](./api.md) - Dex API details
-
-## FAQ
-
-**Q: Can I use this with claude.ai (web)?**
-A: Not yet. The MCP server is stdio-based, designed for Claude Code. Web support requires an HTTP wrapper (planned for Phase 2).
-
-**Q: Is my API key secure?**
-A: Yes. The key only ever goes to the Dex API, never sent to Anthropic. It's stored locally in `mcp-servers.json` or via 1Password reference.
-
-**Q: Can I have multiple Dex accounts?**
-A: Yes, configure multiple servers with different names and API keys.
-
-**Q: How often is contact data cached?**
-A: Dex MCP caches for 5 minutes. Data is fresh within ~5 min of changes in Dex app.
+- Review [README](../README.md) for feature overview
+- Check [Tools Reference](./tools.md) for detailed tool documentation
+- See [Examples](./examples.md) for more integration patterns
 
 ---
 

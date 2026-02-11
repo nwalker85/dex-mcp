@@ -1,88 +1,62 @@
-# Dex MCP - Personal CRM Integration for Claude Code
+# Dex MCP - Personal CRM as an MCP Server
 
-Connect your Dex personal CRM to Claude Code with a conversational interface for relationship management and social outreach guidance.
+A Model Context Protocol (MCP) server for Dex personal CRM, enabling AI assistants and applications to access your contact information, interaction history, and relationship management tools.
 
 ## Overview
 
-This integration brings your Dex personal CRM into Claude Code, enabling:
+This MCP server connects your Dex personal CRM to any MCP-compatible application, enabling:
 
-- **Smart check-in suggestions** - Who to reach out to based on last contact date
+- **Smart contact discovery** - Search and filter your contact database
 - **Interaction logging** - Document conversations with automatic tagging
 - **Reminder management** - Schedule follow-ups with context
-- **Relationship coaching** - Proactive guidance on keeping connections strong
-- **Contact search** - Find people, view history, and manage notes
+- **Contact enrichment** - Update and maintain contact information
+- **Relationship history** - View full interaction timeline with notes and reminders
 
-All 9 Dex MCP tools are available through a conversational skill interface.
+All 9 Dex tools are available through the standard MCP protocol.
 
 ## Quick Start
 
-### 1. Add to Claude Code
+### 1. Prerequisites
 
-The skill auto-loads from your Claude Code configuration. Just mention:
-- "Who should I check in with?"
-- "I just talked to Sarah, add a note"
-- "Remind me to contact Mike next week"
+- Dex API Key (from your Dex account)
+- Node.js 18+
+- MCP-compatible application (e.g., Claude Code, custom tools, etc.)
 
-### 2. Setup
+### 2. Installation
 
-Requires:
-- Claude Code (CLI)
-- Dex API Key (from 1Password)
-- Dex MCP Server running locally
+```bash
+# Clone repository
+git clone https://github.com/nwalker85/dex-mcp.git
+cd dex-mcp
 
-See [Setup Guide](#setup-guide) below.
+# Install dependencies
+npm install
 
-## Features
-
-### Proactive Relationship Coaching
-When you ask "Who should I check in with?", the skill:
-1. Searches all your Dex contacts
-2. Analyzes last contact dates and relationship strength
-3. Ranks by who you haven't talked to longest
-4. Suggests natural next steps (coffee, email, call, etc.)
-
-**Example:**
-```
-You: Who should I reach out to?
-
-Claude: Here are 3 people you haven't contacted recently:
-
-1. Sarah Chen (close-friend)
-   Last contact: 45 days ago
-   Context: Discussed her career transition to product management
-   → Would you like to set a reminder to check in?
-
-2. Mike Johnson (professional colleague)
-   Last contact: 62 days ago
-   Context: Discussed potential collaboration on security audit
-   → Feeling ready to reconnect?
+# Build
+npm run build
 ```
 
-### Document Interactions
-When you share what you've been up to:
+### 3. Configuration
 
-```
-You: I just had coffee with Sarah Chen
+Set environment variables:
 
-Claude: Great! Let me add that to Sarah's contact history.
-→ What did you discuss? (I'll document it)
-
-You: Career advice for her new PM role
-
-Claude: Perfect. I've added that to Sarah's notes.
-→ When should I remind you to follow up with her?
+```bash
+export DEX_API_KEY="your-dex-api-key"
+export DEX_API_BASE_URL="https://api.getdex.com/api/rest"
 ```
 
-### Search & Insights
-- Find contacts by name, email, or company
-- View full interaction history
-- See pending reminders
-- Get relationship health metrics
-- Identify who's going "cold" (60+ days no contact)
+### 4. Run
+
+```bash
+# Direct execution (stdio mode)
+node dist/index.js
+
+# Or via your MCP client configuration
+```
 
 ## Available Tools
 
-All 9 Dex MCP tools integrated:
+All 9 Dex MCP tools:
 
 | Tool | Purpose |
 |------|---------|
@@ -96,60 +70,101 @@ All 9 Dex MCP tools integrated:
 | `add_contact_note` | Document interactions |
 | `create_contact_reminder` | Schedule follow-ups |
 
-See [Claude Code Skills](./claude-code-skills.md) for detailed workflow documentation.
+See [MCP Tools Reference](./docs/tools.md) for detailed documentation.
 
-## Setup Guide
+## Usage Examples
 
-### Prerequisites
-- **Claude Code** installed and running
-- **Dex API Key** from your 1Password vault
-- **Node.js** (for running the MCP server)
-
-### 1. Get Your Dex API Key
-
-```bash
-op item get "Dex API Key" --vault ravenmask --fields credential --reveal
-```
-
-Store this securely - you'll need it in the next step.
-
-### 2. Configure Claude Code
-
-Update or create `~/.claude/mcp-servers.json`:
+### Search Contacts
 
 ```json
 {
-  "mcpServers": {
-    "dex": {
-      "command": "node",
-      "args": [
-        "/path/to/DexMCPServer/dist/index.js"
-      ],
-      "env": {
-        "DEX_API_KEY": "your-api-key-here",
-        "DEX_API_BASE_URL": "https://api.getdex.com/api/rest"
-      }
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "search_contacts_full_text",
+    "arguments": {
+      "query": "Sarah"
     }
   }
 }
 ```
 
-### 3. Build the MCP Server
+### Get Contact Details
 
-```bash
-cd DexMCPServer
-npm install
-npm run build
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "get_contact_details",
+    "arguments": {
+      "contact_id": "123"
+    }
+  }
+}
 ```
 
-### 4. Verify Installation
+### Add a Note
 
-In Claude Code:
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "add_contact_note",
+    "arguments": {
+      "contact_id": "123",
+      "content": "Discussed project collaboration",
+      "date": "2026-02-11"
+    }
+  }
+}
 ```
-User: Search my Dex contacts for "Sarah"
 
-Claude: [Dex skill activates and returns Sarah's contact info]
+## Integration Guide
+
+See [Integration Guide](./docs/integration.md) for:
+- Detailed setup instructions
+- Environment configuration
+- Troubleshooting
+- Multiple client examples
+
+## MCP Protocol
+
+This server implements the Model Context Protocol (MCP) over stdio. It communicates via JSON-RPC 2.0 messages.
+
+### Tools
+
+- **search_contacts_full_text** - Full-text search with fuzzy matching
+- **find_contact** - Targeted contact lookup
+- **get_contact_details** - Complete contact information
+- **get_contact_history** - Chronological interaction timeline
+- **get_contact_notes** - Contact notes with dates
+- **get_contact_reminders** - Active and completed reminders
+- **enrich_contact** - Update contact information
+- **add_contact_note** - Create new contact note
+- **create_contact_reminder** - Schedule reminder
+
+See [Tools Reference](./docs/tools.md) for full schema documentation.
+
+## Architecture
+
 ```
+MCP Client Application
+    ↓ (stdio)
+Dex MCP Server (Node.js)
+    ↓ (HTTPS)
+Dex API (api.getdex.com)
+```
+
+The server:
+- Runs as a subprocess communicating via JSON-RPC over stdout/stdin
+- Caches results for 5 minutes to improve performance
+- Validates all inputs before API calls
+- Returns structured error responses
 
 ## Configuration
 
@@ -157,143 +172,151 @@ Claude: [Dex skill activates and returns Sarah's contact info]
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `DEX_API_KEY` | Yes | - | Your Dex API key |
+| `DEX_API_KEY` | Yes | - | Dex API key for authentication |
 | `DEX_API_BASE_URL` | No | `https://api.getdex.com/api/rest` | Dex API endpoint |
+| `NODE_ENV` | No | `development` | Runtime environment |
 
-### 1Password Integration
+### API Key
 
-For automatic secret resolution (recommended):
+Get your Dex API key from:
+1. Dex app → Settings → API Keys
+2. Or securely from your password manager
+
+## Development
+
+### Build
 
 ```bash
-# In mcp-servers.template.json
-"env": {
-  "DEX_API_KEY": "op://vault-name/Dex API Key/credential"
+npm run build
+```
+
+### Test
+
+```bash
+npm test
+```
+
+### Linting
+
+```bash
+npm run lint
+npm run format
+```
+
+## Integration Examples
+
+### With Custom Application
+
+```javascript
+const { spawn } = require('child_process');
+
+const server = spawn('node', ['dist/index.js'], {
+  env: {
+    DEX_API_KEY: 'your-key',
+    DEX_API_BASE_URL: 'https://api.getdex.com/api/rest'
+  }
+});
+
+server.stdout.on('data', (data) => {
+  // Handle MCP responses
+  console.log(JSON.parse(data));
+});
+
+server.stdin.write(JSON.stringify({
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'tools/list',
+  params: {}
+}));
+```
+
+### With MCP Client Framework
+
+```json
+{
+  "mcpServers": {
+    "dex": {
+      "command": "node",
+      "args": ["/path/to/dex-mcp/dist/index.js"],
+      "env": {
+        "DEX_API_KEY": "your-key"
+      }
+    }
+  }
 }
-
-# Then run
-~/.claude/scripts/resolve-mcp-secrets.sh
 ```
 
-## Usage Examples
+## Performance
 
-### Find and View Contacts
-```
-User: Tell me about Mike Johnson
+- **Tool response time:** < 2 seconds (cached) / < 5 seconds (API call)
+- **Cache duration:** 5 minutes
+- **Memory usage:** ~50-100 MB typical
+- **API rate limit:** Respects Dex API limits
 
-Claude: Found Mike Johnson (professional colleague)
-  Email: mike@acmecorp.com
-  Company: Acme Corporation
-  Last contact: 62 days ago
+## Security
 
-  Recent interactions:
-  - Jan 15: Discussed security audit collaboration
-  - Dec 20: Coffee meeting about potential project
-```
-
-### Schedule Reminders
-```
-User: Set a reminder to call Emma next Friday
-
-Claude: [Creates reminder for Emma next Friday at 2pm]
-  → Added reminder: "Call Emma"
-  → Scheduled: Friday, Feb 21 at 2:00 PM
-```
-
-### Batch Outreach Planning
-```
-User: Help me catch up with people. I haven't contacted anyone in weeks.
-
-Claude: [Analyzes contacts and provides prioritized list]
-  Here's who to reach out to:
-
-  Coffee meetings (3 people):
-  - Sarah Chen, Emma Davis, John Smith
-
-  Professional calls (2 people):
-  - Mike Johnson, Lisa Wu
-
-  Quick emails (4 people):
-  - David Lee, Rachel Green, Alex Park, Jordan Bell
-
-  → Ready to start with coffee meetings?
-```
-
-## Architecture
-
-```
-Claude Code (CLI)
-    ↓
-Dex Claude Skill (~/.claude/skills/dex/SKILL.md)
-    ↓
-Dex MCP Server (subprocess via stdio)
-    ↓
-DexMCPServer (Node.js)
-    ↓
-Dex API (https://api.getdex.com)
-```
-
-The skill activates automatically when you mention:
-- Contacts, people, relationships
-- Checking in, keeping in touch, social outreach
-- Contact history, reminders, follow-ups
-- "Who should I reach out to?"
-
-## Future Enhancements
-
-- **claude.ai Web Support** - Use Dex in the web interface (via Bifrost)
-- **Email Integration** - Auto-log emails to Dex
-- **Calendar Integration** - Suggest contacts based on events
-- **Relationship Scoring** - Visualize connection strength
-- **Automated Digests** - Daily "who to contact" summary
+- API keys never logged or stored except in memory
+- All requests to Dex API use HTTPS
+- Input validation on all tool parameters
+- No contact data cached to disk
 
 ## Troubleshooting
 
-### MCP Server Not Found
-```bash
-# Verify the server path exists
-ls -la /path/to/DexMCPServer/dist/index.js
+### "API Key not set"
 
-# Check your mcp-servers.json path
-cat ~/.claude/mcp-servers.json | jq '.mcpServers.dex'
+```bash
+# Verify environment variable
+echo $DEX_API_KEY
+
+# Set it
+export DEX_API_KEY="your-key"
 ```
 
-### API Key Errors
+### "Failed to connect to API"
+
 ```bash
-# Verify your API key works
-curl -H "Authorization: Bearer YOUR_KEY" \
+# Test API connectivity
+curl -H "Authorization: Bearer $DEX_API_KEY" \
   https://api.getdex.com/api/rest/contacts
 ```
 
-### Skill Not Activating
-- Make sure `mcp-servers.json` is properly formatted (valid JSON)
-- Restart Claude Code
-- Check that Dex MCP server is built: `npm run build`
+### "Invalid tool name"
 
-## Documentation
+Verify tool name matches exactly (see [Tools Reference](./docs/tools.md)):
+- `search_contacts_full_text`
+- `find_contact`
+- etc.
 
-- **[Claude Code Skills Guide](./claude-code-skills.md)** - Detailed skill workflows and features
-- **[Integration Guide](./docs/integration.md)** - Setup and configuration details
-- **[API Reference](./docs/api.md)** - Dex API endpoints and parameters
+See [Integration Guide](./docs/integration.md#troubleshooting) for more help.
+
+## Related Projects
+
+- **Dex** - Personal CRM (https://getdex.com)
+- **MCP** - Model Context Protocol (https://modelcontextprotocol.io)
+- **DexMCPServer** - Original MCP server (https://github.com/davidswolf/DexMCPServer)
+
+## License
+
+MIT
+
+## Contributing
+
+Contributions welcome! Please:
+1. Fork the repository
+2. Create a feature branch
+3. Submit a pull request
 
 ## Support
 
 For issues:
 1. Check [Troubleshooting](#troubleshooting) section
-2. Verify configuration in `~/.claude/mcp-servers.json`
-3. Test API connectivity: `curl https://api.getdex.com/api/rest/contacts`
-4. Check Claude Code logs for MCP server errors
-
-## License
-
-MIT - Feel free to adapt this integration for your own use!
-
-## Credits
-
-- **Dex API** by [davidswolf/DexMCPServer](https://github.com/davidswolf/DexMCPServer)
-- **Claude Code** by Anthropic
-- **Integration & Skill** by @nwalker85
+2. Review [Integration Guide](./docs/integration.md)
+3. Open a GitHub issue with:
+   - Error message
+   - Steps to reproduce
+   - Environment details (Node version, etc.)
 
 ---
 
 **Last Updated:** February 2026
-**Status:** Production Ready (Claude Code) | Pending (claude.ai)
+**Status:** Production Ready
